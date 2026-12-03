@@ -8,27 +8,22 @@ const STORAGE_KEY = 'funtopia_production_v2';
 
 export const INITIAL_DATA = {
   activeCompetition: {
-    id: 'madagascar-championship',
-    name: 'MADAGASCAR Championship',
-    description: 'Official arcade competition and tournament platform.',
+    id: 'arena-x-championship',
+    name: 'ARENA X 2.0 Championship',
+    description: 'Official block realm competition and tournament platform.',
   },
   // Admin-controlled system settings
   settings: {
     startingCoins: 10, // Configurable by administrator; applies to future registrations
     lastUpdated: new Date().toISOString(),
   },
-  games: [
-    {
-      id: 'game-guess-who',
-      name: 'Guess Who?',
-      cost: 5,
-      defaultPoints: 7,
-      isActive: true,
-    },
-  ],
+  games: [],
   participants: [],
   transactions: [], // Competition performance points (Leaderboard ranking)
   coinTransactions: [], // Virtual coin audit trail (Entry fees, starting allocations, admin adjustments)
+  registrationCodes: [], // Single-use SHA-256 registration codes issued by coordinators
+  gameEntries: [], // Per-entry game queue, attempts, outcomes & approval audit trail
+  participantGameStats: [], // Authoritative per-(participant, game) approved_wins & total_attempts
 };
 
 /**
@@ -42,8 +37,13 @@ export function loadStoredData() {
       return JSON.parse(JSON.stringify(INITIAL_DATA));
     }
     const parsed = JSON.parse(raw);
+    const storedComp = parsed.activeCompetition;
+    const isLegacyComp =
+      !storedComp ||
+      storedComp.id === 'madagascar-championship' ||
+      /madagascar/i.test(String(storedComp.name || ''));
     return {
-      activeCompetition: parsed.activeCompetition || INITIAL_DATA.activeCompetition,
+      activeCompetition: isLegacyComp ? INITIAL_DATA.activeCompetition : storedComp,
       settings: parsed.settings && typeof parsed.settings.startingCoins === 'number'
         ? parsed.settings
         : INITIAL_DATA.settings,
@@ -51,6 +51,9 @@ export function loadStoredData() {
       participants: Array.isArray(parsed.participants) ? parsed.participants : [],
       transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
       coinTransactions: Array.isArray(parsed.coinTransactions) ? parsed.coinTransactions : [],
+      registrationCodes: Array.isArray(parsed.registrationCodes) ? parsed.registrationCodes : [],
+      gameEntries: Array.isArray(parsed.gameEntries) ? parsed.gameEntries : [],
+      participantGameStats: Array.isArray(parsed.participantGameStats) ? parsed.participantGameStats : [],
     };
   } catch (e) {
     console.error('Error loading stored Funtopia data, defaulting to clean database', e);

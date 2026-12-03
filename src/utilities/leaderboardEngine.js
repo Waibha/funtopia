@@ -1,6 +1,8 @@
+import { calculateXpProgress } from './xpEngine.js';
+
 /**
- * FUNTOPIA - Individual Leaderboard Calculation
- * Computes live rankings, individual total scores, and game breakdowns for participants.
+ * ARENA X 2.0 - Individual Leaderboard Calculation
+ * Computes live rankings, individual total scores, XP levels, and game breakdowns for participants.
  */
 
 export const calculateLeaderboard = (participants = [], transactions = [], activeEventId = null, games = []) => {
@@ -41,6 +43,7 @@ export const calculateLeaderboard = (participants = [], transactions = [], activ
     return {
       ...participant,
       totalPoints,
+      totalXp: Math.max(0, totalPoints),
       gameBreakdown,
       bestGame: bestGame ? bestGame.name : '—',
       transactionCount: userTxs.length,
@@ -57,5 +60,6 @@ export const calculateLeaderboard = (participants = [], transactions = [], activ
     ...participant,
     rank: index + 1,
     diffFromFirst: index === 0 ? 0 : leaderPoints - participant.totalPoints,
+    xp: calculateXpProgress(participant.totalPoints),
   }));
 };

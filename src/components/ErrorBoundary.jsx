@@ -1,5 +1,6 @@
 import React from 'react';
 import { ArrowLeft, RefreshCw, AlertTriangle } from 'lucide-react';
+import MinecraftBlockIcon from './minecraft/MinecraftBlockIcon';
 
 export default class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -12,7 +13,7 @@ export default class ErrorBoundary extends React.Component {
   }
 
   componentDidCatch(error, errorInfo) {
-    console.error('Unhandled UI Error caught by FUNTOPIA ErrorBoundary:', error, errorInfo);
+    console.error('Unhandled UI Error caught by ARENA X 2.0 ErrorBoundary:', error, errorInfo);
   }
 
   handleReset = () => {
@@ -23,41 +24,42 @@ export default class ErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[#300E54] text-white flex items-center justify-center p-6 select-none font-sans">
-          <div className="max-w-md w-full bg-[#200B3B] border-4 border-[#0D0518] rounded-3xl p-6 sm:p-8 shadow-[8px_10px_0px_#0D0518] text-center">
-            <div className="w-16 h-16 rounded-2xl bg-[#FF5FA0] border-3 border-[#0D0518] shadow-pixel-sm mx-auto flex items-center justify-center text-3xl mb-4">
-              👾
+        <div className="min-h-screen bg-[#161310] text-white flex items-center justify-center p-6 select-none font-sans">
+          <div className="max-w-md w-full mc-panel-obsidian p-6 sm:p-8 text-center">
+            <div className="w-16 h-16 mc-slot-dark mx-auto flex items-center justify-center p-3 mb-4">
+              <MinecraftBlockIcon type="command" className="w-full h-full" />
             </div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FFDE25] text-[#0D0518] font-arcade text-[10px] font-black uppercase mb-3 border-2 border-[#0D0518]">
+            <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#DF302B] text-white font-pixel text-[10px] font-bold uppercase mb-3 border-2 border-[#141210]">
               <AlertTriangle className="w-3.5 h-3.5" />
-              <span>ARCADE EXCEPTION CAUGHT</span>
+              <span>REALM CHUNK EXCEPTION</span>
             </div>
-            <h2 className="font-bungee text-2xl text-[#FFDE25] mb-2">
-              SOMETHING GLITCHED
+            <h2 className="font-mc font-bold text-2xl text-[#FFD038] mb-2">
+              CHUNK LOAD INTERRUPTED
             </h2>
-            <p className="font-mono text-xs text-purple-200 mb-6 bg-[#150428] p-3 rounded-xl border border-purple-500/30">
+            <p className="font-mono text-xs text-[#E6DFCE] mb-6 bg-[#12100E] p-3 border border-[#3A3530]">
               {this.state.error?.message || 'An unexpected rendering error occurred.'}
             </p>
             <div className="flex gap-3">
               <button
                 onClick={() => window.location.reload()}
-                className="btn-pixel-yellow flex-1 py-2.5 px-4 text-xs font-mono font-bold flex items-center justify-center gap-1.5"
+                className="mc-btn-green flex-1 py-2.5 px-4 text-xs font-mono font-bold flex items-center justify-center gap-1.5"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
-                <span>RETRY</span>
+                <span>RESPAWN</span>
               </button>
               <button
                 onClick={this.handleReset}
-                className="btn-pixel-white flex-1 py-2.5 px-4 text-xs font-mono font-bold flex items-center justify-center gap-1.5"
+                className="mc-btn-stone flex-1 py-2.5 px-4 text-xs font-mono font-bold flex items-center justify-center gap-1.5"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
-                <span>GO HOME</span>
+                <span>TITLE SCREEN</span>
               </button>
             </div>
           </div>
         </div>
       );
     }
+
     return this.props.children;
   }
 }

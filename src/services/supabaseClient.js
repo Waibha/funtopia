@@ -4,7 +4,7 @@
  * ============================================================================
  * 
  * Manages Supabase Auth, database, Realtime subscriptions, and offline fallbacks
- * across both the Championship Platform and Guess Who Game domains.
+ * for the ARENA X 2.0 Championship Platform.
  * 
  * SECURITY NOTICE:
  * - Only the Public Anon Key (VITE_SUPABASE_ANON_KEY) is used here.
@@ -97,13 +97,6 @@ export const SUPABASE_TABLES = {
   GAMES: 'games',
   SCORE_TRANSACTIONS: 'score_transactions',
   COIN_TRANSACTIONS: 'coin_transactions',
-  GW_GAME_STATE: 'gw_game_state',
-  GW_COORDINATORS: 'gw_coordinators',
-  GW_TURN_EVENTS: 'gw_turn_events',
-  GW_PLAYERS: 'gw_players',
-  GW_ATTEMPTS: 'gw_attempts',
-  GW_QUESTIONS: 'gw_questions',
-  GW_PUBLIC_QUESTIONS: 'gw_public_questions',
 };
 
 export const getSupabaseStatus = () => {
@@ -144,19 +137,3 @@ export const checkSupabaseConnection = async () => {
     };
   }
 };
-
-/**
- * Coordinator authentication helpers for verified administrative operations.
- * Routed to the dedicated Guess Who Supabase client (guessWhoSupabaseClient.js)
- * to maintain complete backward compatibility while isolating Guess Who credentials.
- */
-export {
-  signInCoordinator,
-  signOutCoordinator,
-  getCoordinatorSession,
-  onCoordinatorAuthStateChange,
-  verifyCoordinatorRole,
-  isGwSupabaseConfigured,
-  gwSupabase,
-  GW_SUPABASE_TABLES,
-} from './guessWhoSupabaseClient.js';

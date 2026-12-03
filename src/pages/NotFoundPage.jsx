@@ -1,47 +1,41 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Rocket, Home, RotateCcw } from 'lucide-react';
-import Button from '../components/ui/Button';
-import Card from '../components/ui/Card';
-import Badge from '../components/ui/Badge';
+import { Home, Trophy } from 'lucide-react';
+import AuthArcadeBackground from '../components/backgrounds/AuthArcadeBackground';
+import MinecraftBlockIcon from '../components/minecraft/MinecraftBlockIcon';
 
 export default function NotFoundPage() {
   return (
-    <div className="min-h-[75vh] flex items-center justify-center px-4 py-16">
-      <Card variant="hologram" brackets={true} scanlines={true} className="max-w-lg w-full text-center p-8 sm:p-12 border-pink-500/50 shadow-[0_0_50px_rgba(236,72,153,0.3)]">
-        <Badge variant="pink" size="md" className="mb-4">
-          SECTOR 404 UNREACHABLE
-        </Badge>
-
-        <div className="text-6xl sm:text-7xl mb-4 animate-bounce">
-          🛸
+    <div className="relative min-h-screen bg-transparent text-white flex items-center justify-center px-4 py-16">
+      <AuthArcadeBackground />
+      <div className="relative z-10 max-w-lg w-full mc-panel-obsidian text-center p-8 sm:p-10">
+        <div className="w-16 h-16 mc-slot-dark mx-auto flex items-center justify-center p-3 mb-4">
+          <MinecraftBlockIcon type="command" className="w-full h-full" />
         </div>
 
-        <h1 className="text-4xl sm:text-5xl font-retro font-bold text-transparent bg-clip-text bg-gradient-to-r from-pink-500 via-rose-300 to-cyan-400 mb-4 neon-glow-pink">
-          404 ERROR
+        <span className="inline-block px-3 py-1 bg-[#DF302B] text-white font-pixel text-[10px] font-bold border-2 border-[#141210] mb-4">
+          CHUNK 404 NOT FOUND
+        </span>
+
+        <h1 className="text-4xl sm:text-5xl font-mc font-bold text-[#FFD038] mc-title-gold mb-3">
+          OUT OF BOUNDS
         </h1>
 
-        <p className="font-retro text-xs text-yellow-300 mb-3">
-          LOST IN DEEP SPACE
-        </p>
-
-        <p className="text-sm text-slate-300 font-sans leading-relaxed mb-8">
-          The planetary coordinates you entered do not exist on the galactic star map or have been warped by a cosmic anomaly.
+        <p className="font-mono text-xs text-[#E6DFCE] leading-relaxed mb-8">
+          These world coordinates do not exist in the ARENA X 2.0 realm map. Return to spawn or check the live leaderboard.
         </p>
 
         <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-          <Link to="/">
-            <Button variant="pink" size="md" sound="laser">
-              <Home className="w-4 h-4 mr-1.5" /> Warp Back to Earth
-            </Button>
+          <Link to="/" className="mc-btn-green py-3 px-5 text-xs flex items-center gap-2">
+            <Home className="w-4 h-4" />
+            <span>RETURN TO SPAWN</span>
           </Link>
-          <Link to="/guess-who">
-            <Button variant="ghost" size="md">
-              <RotateCcw className="w-4 h-4 mr-1.5" /> Enter Guess Who
-            </Button>
+          <Link to="/leaderboard" className="mc-btn-stone py-3 px-5 text-xs flex items-center gap-2">
+            <Trophy className="w-4 h-4 text-[#FFD038]" />
+            <span>LEADERBOARD</span>
           </Link>
         </div>
-      </Card>
+      </div>
     </div>
   );
 }

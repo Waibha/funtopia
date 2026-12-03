@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   UserPlus,
@@ -6,10 +6,9 @@ import {
   ShieldCheck,
   KeyRound,
   User,
-  Hash,
+  Ticket,
   Eye,
   EyeOff,
-  Coins,
   ArrowLeft,
   AlertTriangle,
   CheckCircle2,
@@ -17,48 +16,53 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { soundFx } from '../../utilities/soundFx';
-import { registerParticipantWithUSN, loginParticipantWithUSN } from '../../services/api/authService';
+import {
+  loginParticipantByName,
+  createSignedParticipantSession,
+} from '../../services/api/authService';
+import { generateIdempotencyKey } from '../../services/api/concurrencyEngine';
+import { WELCOME_BONUS_COINS } from '../../services/api/registrationCodeService';
 import AuthArcadeBackground from '../backgrounds/AuthArcadeBackground';
+import MinecraftBlockIcon from '../minecraft/MinecraftBlockIcon';
+import MinecraftEmblem, {
+  getEmblemMeta,
+  selectRandomAvailableEmblem,
+} from '../minecraft/MinecraftEmblem';
 
 export default function ParticipantAuthScreen({
   onAuthSuccess,
-  startingCoins = 10,
+  onRegisterWithCode,
+  startingCoins = WELCOME_BONUS_COINS,
   registeredParticipants = [],
   triggerCelebration,
 }) {
   const navigate = useNavigate();
   const [authMode, setAuthMode] = useState('register'); // 'register' | 'login'
 
-  // Register form state
-  const [registerName, setRegisterName] = useState('');
-  const [registerUsn, setRegisterUsn] = useState('');
-  const [registerPin, setRegisterPin] = useState('');
-  const [registerConfirmPin, setRegisterConfirmPin] = useState('');
-  const [selectedAvatar, setSelectedAvatar] = useState('👾');
+  // Register form state (First Name, Last Name, Password, Admin Registration Code)
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
+  const [registrationCode, setRegistrationCode] = useState('');
+  const [registerPassword, setRegisterPassword] = useState('');
+  const [registerConfirmPassword, setRegisterConfirmPassword] = useState('');
   const [showRegisterPin, setShowRegisterPin] = useState(false);
 
-  // Login form state
-  const [loginUsn, setLoginUsn] = useState('');
-  const [loginPin, setLoginPin] = useState('');
-  const [showLoginPin, setShowLoginPin] = useState(false);
+  // Guard against double-clicks / duplicate concurrent submissions
+  const inFlightRef = useRef(false);
+  const attemptKeyRef = useRef(generateIdempotencyKey('reg'));
+
+  // Issued participant confirmation after registration
+  const [issuedPass, setIssuedPass] = useState(null);
+
+  // Login form state (Full Name + Password ONLY — no registration code or extra PIN/ID required)
+  const [loginName, setLoginName] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
 
   // Status feedback
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const avatars = [
-    { icon: '👾', name: 'Alien Pixel' },
-    { icon: '🤠', name: 'Ranger' },
-    { icon: '🧕', name: 'Mystic' },
-    { icon: '🦊', name: 'Fox Pilot' },
-    { icon: '🧑‍🎤', name: 'Arcade Punk' },
-    { icon: '🐻', name: 'Bruin' },
-    { icon: '🚀', name: 'Cosmonaut' },
-    { icon: '⚡', name: 'Volt Striker' },
-    { icon: '⚔️', name: 'Knight' },
-    { icon: '🔥', name: 'Blaze' },
-  ];
 
   const handleTabSwitch = (mode) => {
     soundFx.play('switch');
@@ -67,66 +71,101 @@ export default function ParticipantAuthScreen({
     setSuccessMsg('');
   };
 
-  // 1. Handle Registration with USN and PIN
+  // 1. Handle Registration with First Name, Last Name, Password & Admin Registration Code
   const handleRegisterSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting || inFlightRef.current) return;
     setErrorMsg('');
     setSuccessMsg('');
 
-    if (registerPin !== registerConfirmPin) {
+    if (!firstName.trim() || !lastName.trim()) {
       soundFx.play('scoreDown');
-      setErrorMsg('PINs do not match! Please verify your secure PIN.');
+      setErrorMsg('Both First Name and Last Name are required.');
       return;
     }
 
+    if (!registrationCode.trim()) {
+      soundFx.play('scoreDown');
+      setErrorMsg('An admin-issued registration code is required to register.');
+      return;
+    }
+
+    if (registerPassword.length < 4) {
+      soundFx.play('scoreDown');
+      setErrorMsg('Password must be at least 4 characters long.');
+      return;
+    }
+
+    if (registerPassword !== registerConfirmPassword) {
+      soundFx.play('scoreDown');
+      setErrorMsg('Passwords do not match! Please verify your password.');
+      return;
+    }
+
+    if (typeof onRegisterWithCode !== 'function') {
+      setErrorMsg('Registration service unavailable. Please reload the page.');
+      return;
+    }
+
+    inFlightRef.current = true;
     setIsSubmitting(true);
     soundFx.play('click');
 
     try {
-      const res = await registerParticipantWithUSN({
-        name: registerName,
-        usn: registerUsn,
-        pin: registerPin,
-        avatar: selectedAvatar,
-        startingCoins,
-        existingParticipants: registeredParticipants,
+      const assignedEmblem = selectRandomAvailableEmblem(registeredParticipants);
+      const res = await onRegisterWithCode({
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        password: registerPassword,
+        registrationCode: registrationCode.trim(),
+        avatar: assignedEmblem,
+        idempotencyKey: attemptKeyRef.current,
       });
 
-      if (!res.success) {
+      if (!res?.success || !res?.participant) {
         soundFx.play('scoreDown');
-        setIsSubmitting(false);
-        setErrorMsg(res.error || 'Registration failed.');
+        attemptKeyRef.current = generateIdempotencyKey('reg');
+        setErrorMsg(res?.error || 'Registration failed.');
         return;
       }
 
+      const session = await createSignedParticipantSession(res.participant, {
+        token: res.token,
+        expiresAt: res.expiresAt,
+      });
       soundFx.play('fanfare');
       if (triggerCelebration) triggerCelebration();
-      setSuccessMsg(`Welcome to MADAGASCAR, ${res.participant.name}!`);
 
-      setTimeout(() => {
-        if (onAuthSuccess) {
-          onAuthSuccess(res.participant, res.session, true); // true = newly registered
-        }
-      }, 700);
+      setSuccessMsg(
+        `Welcome to ARENA X 2.0, ${res.participant.name}! ${WELCOME_BONUS_COINS} Welcome Coins credited.`
+      );
+      setIssuedPass({
+        participant: res.participant,
+        session,
+      });
     } catch (err) {
       soundFx.play('scoreDown');
-      setIsSubmitting(false);
+      attemptKeyRef.current = generateIdempotencyKey('reg');
       setErrorMsg(err.message || 'An error occurred during registration.');
+    } finally {
+      inFlightRef.current = false;
+      setIsSubmitting(false);
     }
   };
 
-  // 2. Handle Login with USN and PIN
+  // 2. Handle Login with Full Name and Password ONLY
   const handleLoginSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setErrorMsg('');
     setSuccessMsg('');
     setIsSubmitting(true);
     soundFx.play('click');
 
     try {
-      const res = await loginParticipantWithUSN({
-        usn: loginUsn,
-        pin: loginPin,
+      const res = await loginParticipantByName({
+        name: loginName,
+        password: loginPassword,
         participants: registeredParticipants,
       });
 
@@ -153,8 +192,7 @@ export default function ParticipantAuthScreen({
   };
 
   return (
-    <div className="relative min-h-screen bg-[#300E54] text-white flex flex-col justify-between selection:bg-[#FFDE25] selection:text-[#0D0518] font-sans overflow-x-hidden">
-      {/* Background Animation */}
+    <div className="relative min-h-screen text-white flex flex-col justify-between selection:bg-[#55FF55] selection:text-[#141210] font-sans overflow-x-hidden">
       <AuthArcadeBackground />
 
       {/* Top Header Bar */}
@@ -164,213 +202,236 @@ export default function ParticipantAuthScreen({
             soundFx.play('click');
             navigate('/select-portal');
           }}
-          className="btn-pixel-white p-2.5 rounded-xl flex items-center gap-2 text-xs font-arcade font-bold"
+          className="mc-btn-stone p-2.5 flex items-center gap-2 text-xs font-pixel font-bold"
         >
           <ArrowLeft className="w-4 h-4" />
           <span className="hidden sm:inline">RETURN TO PORTALS</span>
         </button>
 
         <div className="flex items-center gap-2">
-          <span className="font-bungee text-2xl tracking-wider text-[#FFDE25] pixel-title-yellow">
-            MADAGASCAR
+          <span className="font-mc font-bold text-2xl tracking-wider text-[#FFD038] mc-title-gold">
+            ARENA X 2.0
           </span>
-          <span className="px-2 py-0.5 rounded-full bg-[#00F0FF] text-[#0D0518] font-arcade text-[9px] font-black uppercase border-2 border-[#0D0518]">
-            ARENA ENTRANCE
+          <span className="px-2.5 py-0.5 bg-[#3C8527] text-white font-pixel text-[9px] font-bold uppercase border-2 border-[#141210]">
+            SPAWN GATE
           </span>
         </div>
       </header>
 
-      {/* Main Authentication Window with Custom Arcade Kiosk Cabinet Silhouette */}
-      <main className="relative z-10 flex-grow flex items-center justify-center p-3 sm:p-6 py-6 sm:py-8">
-        <div className="w-full max-w-lg transition-all duration-300 hover:-translate-y-1">
-          {/* ========================================================================= */}
-          {/* ARCADE CABINET OUTER CHASSIS                                              */}
-          {/* Features custom layered borders, decorative corner rivets, and CRT bezel  */}
-          {/* ========================================================================= */}
-          <div className="relative bg-[#200B3B] text-[#0D0518] border-4 border-[#0D0518] rounded-[2rem] sm:rounded-[2.5rem] shadow-[10px_14px_0px_#0D0518] overflow-hidden p-2.5 sm:p-4">
-            {/* Top Corner Metallic Rivets */}
-            <div className="absolute top-2.5 left-3 text-[#FFDE25] text-xs font-mono select-none pointer-events-none opacity-80">✦</div>
-            <div className="absolute top-2.5 right-3 text-[#FFDE25] text-xs font-mono select-none pointer-events-none opacity-80">✦</div>
-            <div className="absolute bottom-2.5 left-3 text-[#FFDE25] text-xs font-mono select-none pointer-events-none opacity-80">✦</div>
-            <div className="absolute bottom-2.5 right-3 text-[#FFDE25] text-xs font-mono select-none pointer-events-none opacity-80">✦</div>
-
-            {/* Cabinet Crown Marquee */}
-            <div className="bg-[#3D1466] border-3 border-[#0D0518] rounded-2xl p-4 mb-3 text-center text-white relative overflow-hidden shadow-pixel-sm">
-              {/* Background Marquee Grid Glow */}
-              <div
-                className="absolute inset-0 opacity-15 pointer-events-none"
-                style={{
-                  backgroundImage: `radial-gradient(#FFDE25 1.5px, transparent 1.5px)`,
-                  backgroundSize: '16px 16px',
-                }}
-              />
-
-              {/* Status Header Strip */}
-              <div className="flex items-center justify-between mb-2 text-[9px] font-arcade font-black select-none">
-                <span className="flex items-center gap-1.5 text-[#28C76F] bg-[#11041F] px-2.5 py-0.5 rounded-full border border-[#28C76F]/50">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#28C76F] animate-ping" />
-                  KIOSK ONLINE
+      {/* Main Crafting / Inventory Auth Frame */}
+      <main className="relative z-10 flex-grow flex items-center justify-center p-3 sm:p-6 py-4 sm:py-6">
+        <div className="w-full max-w-xl">
+          <div className="mc-panel-obsidian p-3 sm:p-4">
+            {/* Title Plaque */}
+            <div className="mc-panel-wood p-4 mb-3 text-center">
+              <div className="flex items-center justify-between mb-2 text-[9px] font-pixel font-bold select-none">
+                <span className="flex items-center gap-1.5 text-[#55FF55] bg-[#141210] px-2.5 py-0.5 border border-[#3C8527]">
+                  <span className="w-1.5 h-1.5 bg-[#55FF55] animate-ping" />
+                  SERVER ONLINE
                 </span>
-                <span className="text-[#00F0FF] tracking-wider hidden sm:inline">
-                  MADAGASCAR ROM v3.2
-                </span>
-                <span className="text-[#FFDE25] bg-[#11041F] px-2 py-0.5 rounded border border-[#FFDE25]/40 font-mono">
-                  1P READY
+                <span className="text-[#FFD038] bg-[#141210] px-2 py-0.5 border border-[#C98A10] font-mono">
+                  SURVIVAL ENTRY
                 </span>
               </div>
 
-              {/* Marquee Title Plate */}
               <div className="flex items-center justify-center gap-3">
-                <div className="w-11 h-11 rounded-xl bg-[#FFDE25] border-3 border-[#0D0518] shadow-pixel-sm flex items-center justify-center text-2xl shrink-0 hover:rotate-6 transition-transform">
-                  👾
+                <div className="w-11 h-11 mc-slot p-1.5 flex items-center justify-center shrink-0">
+                  <MinecraftBlockIcon type="grass" className="w-full h-full" />
                 </div>
                 <div className="text-left">
-                  <h1 className="font-bungee text-2xl sm:text-3xl text-[#FFDE25] pixel-title-yellow leading-tight">
-                    PARTICIPANT ARENA
+                  <h1 className="font-mc font-bold text-2xl sm:text-3xl text-[#FFD038] mc-title-gold leading-tight">
+                    PARTICIPANT PORTAL
                   </h1>
-                  <p className="text-[10px] font-mono text-purple-200 font-bold uppercase tracking-wider">
-                    Competitor Card Access & Registration
+                  <p className="text-[10px] font-mono text-[#FFF7E2] font-bold uppercase tracking-wider">
+                    Player Identity, Emblem &amp; Realm Pass Access
                   </p>
                 </div>
               </div>
             </div>
 
-            {/* Mode Switcher: Dual Beveled Arcade Push Buttons */}
-            <div className="grid grid-cols-2 p-1.5 bg-[#140526] rounded-2xl border-3 border-[#0D0518] gap-2 mb-3 select-none shadow-[inset_0_2px_4px_rgba(0,0,0,0.5)]">
+            {/* Mode Switcher */}
+            <div className="grid grid-cols-2 p-1.5 bg-[#12100E] border-3 border-[#3A3530] gap-2 mb-3 select-none">
               <button
                 type="button"
                 onClick={() => handleTabSwitch('register')}
-                className={`flex items-center justify-center gap-2 py-2.5 sm:py-3 rounded-xl font-arcade text-xs font-black tracking-wider transition-all duration-150 ${
+                className={`flex items-center justify-center gap-2 py-2.5 sm:py-3 font-pixel text-xs font-bold tracking-wider transition-all border-2 ${
                   authMode === 'register'
-                    ? 'bg-[#FFDE25] text-[#0D0518] border-2 border-[#0D0518] shadow-pixel-sm -translate-y-0.5 scale-[1.02]'
-                    : 'bg-[#250C42] text-purple-200 hover:text-white hover:bg-[#34115E]'
+                    ? 'bg-[#3C8527] text-white border-[#8DF065] shadow-pixel-sm'
+                    : 'bg-[#26221E] text-[#D6CFC2] border-[#141210] hover:text-white'
                 }`}
               >
-                <UserPlus className="w-4 h-4 text-[#FF5FA0]" />
+                <UserPlus className="w-4 h-4 text-[#FFD038]" />
                 <span>SIGN UP</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => handleTabSwitch('login')}
-                className={`flex items-center justify-center gap-2 py-2.5 sm:py-3 rounded-xl font-arcade text-xs font-black tracking-wider transition-all duration-150 ${
+                className={`flex items-center justify-center gap-2 py-2.5 sm:py-3 font-pixel text-xs font-bold tracking-wider transition-all border-2 ${
                   authMode === 'login'
-                    ? 'bg-[#FFDE25] text-[#0D0518] border-2 border-[#0D0518] shadow-pixel-sm -translate-y-0.5 scale-[1.02]'
-                    : 'bg-[#250C42] text-purple-200 hover:text-white hover:bg-[#34115E]'
+                    ? 'bg-[#FFD038] text-[#141210] border-[#FFF3A8] shadow-pixel-sm'
+                    : 'bg-[#26221E] text-[#D6CFC2] border-[#141210] hover:text-white'
                 }`}
               >
-                <LogIn className="w-4 h-4 text-[#00F0FF]" />
+                <LogIn className="w-4 h-4" />
                 <span>SIGN IN</span>
               </button>
             </div>
 
-            {/* ============================================================= */}
-            {/* INNER CRT MONITOR TERMINAL SCREEN (HIGH CONTRAST FORM BEZEL)  */}
-            {/* ============================================================= */}
-            <div className="bg-[#FFFDF7] text-[#0D0518] border-4 border-[#0D0518] rounded-2xl shadow-[inset_0_3px_10px_rgba(0,0,0,0.08)] overflow-hidden">
-              {/* Feedback Alerts */}
+            {/* Inner Inventory Form Container */}
+            <div className="mc-panel-inventory overflow-hidden">
               {errorMsg && (
-                <div className="mx-4 sm:mx-6 mt-4 p-3 rounded-xl bg-red-50 border-2 border-red-500 text-red-700 text-xs font-mono font-bold flex items-start gap-2 animate-shake">
-                  <AlertTriangle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
+                <div className="mx-4 sm:mx-6 mt-4 p-3 bg-[#FADBD8] border-2 border-[#8F1916] text-[#8F1916] text-xs font-mono font-bold flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                   <span>{errorMsg}</span>
                 </div>
               )}
 
               {successMsg && (
-                <div className="mx-4 sm:mx-6 mt-4 p-3 rounded-xl bg-emerald-50 border-2 border-emerald-500 text-emerald-800 text-xs font-mono font-bold flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <div className="mx-4 sm:mx-6 mt-4 p-3 bg-[#E2F3D9] border-2 border-[#2D681B] text-[#1E4D12] text-xs font-mono font-bold flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
                   <span>{successMsg}</span>
                 </div>
               )}
 
-              {/* 1. SIGN UP FORM */}
-              {authMode === 'register' && (
-                <form onSubmit={handleRegisterSubmit} className="p-4 sm:p-6 space-y-4 text-xs font-mono">
-                  <div>
-                    <label className="block text-[#0D0518] font-black text-xs uppercase mb-1">
-                      FULL NAME *
-                    </label>
-                    <div className="relative">
-                      <User className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        type="text"
-                        required
-                        value={registerName}
-                        onChange={(e) => setRegisterName(e.target.value)}
-                        placeholder="e.g. Alex Mercer"
-                        className="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-[#FAF7EE] border-3 border-[#0D0518] text-[#0D0518] font-bold text-sm focus:outline-none focus:border-[#FF5FA0] focus:bg-white transition-colors"
-                      />
+              {/* 0. REGISTRATION ISSUED PASS CARD (Displays Permanent Participant ID after signup) */}
+              {authMode === 'register' && issuedPass && (
+                <div className="p-4 sm:p-6 space-y-4 text-xs font-mono">
+                  <div className="p-4 bg-[#E2F3D9] border-3 border-[#2D681B] space-y-3">
+                    <div className="flex items-center gap-2 text-[#1E4D12] font-pixel font-bold text-xs">
+                      <CheckCircle2 className="w-5 h-5 shrink-0" />
+                      <span>PLAYER ACCOUNT CREATED!</span>
                     </div>
-                  </div>
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 mc-slot p-1 flex items-center justify-center shrink-0">
+                        <MinecraftEmblem value={issuedPass.participant.avatar} className="w-full h-full" />
+                      </div>
+                      <div className="text-[#141210] font-bold">
+                        <span className="font-mc text-sm block">{issuedPass.participant.name}</span>
+                        <span className="text-[10px] text-[#1E4D12]">
+                          Assigned Emblem:{' '}
+                          <strong>{getEmblemMeta(issuedPass.participant.avatar)?.label || issuedPass.participant.avatar}</strong>
+                        </span>
+                      </div>
+                    </div>
 
-                  <div>
-                    <label className="block text-[#0D0518] font-black text-xs uppercase mb-1">
-                      UNIVERSITY SEAT NUMBER (USN) *
-                    </label>
-                    <div className="relative">
-                      <Hash className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        type="text"
-                        required
-                        value={registerUsn}
-                        onChange={(e) => setRegisterUsn(e.target.value.toUpperCase())}
-                        placeholder="e.g. 1RV21CS001"
-                        className="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-[#FAF7EE] border-3 border-[#0D0518] text-[#0D0518] font-mono font-black text-sm uppercase tracking-wider focus:outline-none focus:border-[#FF5FA0] focus:bg-white transition-colors"
-                      />
-                    </div>
-                    <p className="text-[10px] text-gray-500 mt-1 font-bold">
-                      Your USN is your permanent player tag for tournament scores.
+                    <p className="text-[11px] text-[#1E4D12] font-bold">
+                      +{WELCOME_BONUS_COINS} Welcome Coins added to your pouch! Next time, simply Sign In using your Full Name (<strong>{issuedPass.participant.name}</strong>) and Password — no code needed.
                     </p>
                   </div>
 
-                  {/* Avatar Selector */}
-                  <div>
-                    <label className="block text-[#0D0518] font-black text-xs uppercase mb-1.5">
-                      CHOOSE YOUR AVATAR
-                    </label>
-                    <div className="grid grid-cols-5 gap-2">
-                      {avatars.map((av) => (
-                        <button
-                          key={av.icon}
-                          type="button"
-                          onClick={() => {
-                            soundFx.play('click');
-                            setSelectedAvatar(av.icon);
-                          }}
-                          className={`p-2 rounded-xl text-xl border-2 border-[#0D0518] transition-all flex items-center justify-center ${
-                            selectedAvatar === av.icon
-                              ? 'bg-[#FFDE25] shadow-pixel-sm scale-110 -translate-y-0.5'
-                              : 'bg-[#FAF7EE] hover:bg-gray-100 hover:scale-105'
-                          }`}
-                          title={av.name}
-                        >
-                          {av.icon}
-                        </button>
-                      ))}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (onAuthSuccess) {
+                        onAuthSuccess(issuedPass.participant, issuedPass.session, false);
+                      }
+                    }}
+                    className="mc-btn-green w-full py-3.5 flex items-center justify-center gap-2 text-xs font-pixel font-bold tracking-wider"
+                  >
+                    <Gamepad2 className="w-4 h-4 text-[#FFD038]" />
+                    <span>ENTER ARENA PORTAL</span>
+                  </button>
+                </div>
+              )}
+
+              {/* 1. SIGN UP FORM */}
+              {authMode === 'register' && !issuedPass && (
+                <form onSubmit={handleRegisterSubmit} className="p-4 sm:p-6 space-y-4 text-xs font-mono">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[#141210] font-bold text-xs uppercase mb-1">
+                        FIRST NAME *
+                      </label>
+                      <div className="relative">
+                        <User className="w-4 h-4 text-[#555555] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          type="text"
+                          required
+                          value={firstName}
+                          onChange={(e) => setFirstName(e.target.value)}
+                          placeholder="e.g. Rahul"
+                          className="w-full pl-9 pr-3 py-2.5 bg-[#E8E8E8] border-3 border-[#373737] text-[#141210] font-bold text-sm focus:outline-none focus:border-[#3C8527] focus:bg-white transition-colors"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[#141210] font-bold text-xs uppercase mb-1">
+                        LAST NAME *
+                      </label>
+                      <div className="relative">
+                        <User className="w-4 h-4 text-[#555555] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          type="text"
+                          required
+                          value={lastName}
+                          onChange={(e) => setLastName(e.target.value)}
+                          placeholder="e.g. Mehta"
+                          className="w-full pl-9 pr-3 py-2.5 bg-[#E8E8E8] border-3 border-[#373737] text-[#141210] font-bold text-sm focus:outline-none focus:border-[#3C8527] focus:bg-white transition-colors"
+                        />
+                      </div>
                     </div>
                   </div>
 
-                  {/* Secure PIN */}
+                  {/* Admin-Issued Single-Use Registration Code */}
+                  <div>
+                    <label className="block text-[#141210] font-bold text-xs uppercase mb-1">
+                      ADMIN REGISTRATION CODE *
+                    </label>
+                    <div className="relative">
+                      <Ticket className="w-4 h-4 text-[#555555] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        required
+                        maxLength={16}
+                        value={registrationCode}
+                        onChange={(e) => setRegistrationCode(e.target.value.toUpperCase())}
+                        placeholder="e.g. K7P2"
+                        className="w-full pl-9 pr-3 py-2.5 bg-[#E8E8E8] border-3 border-[#373737] text-[#141210] font-mono font-bold text-sm uppercase tracking-widest focus:outline-none focus:border-[#3C8527] focus:bg-white transition-colors"
+                      />
+                    </div>
+                    <p className="text-[10px] text-[#373737] font-bold mt-1">
+                      4-character single-use pass (A–Z, 0–9, e.g. K7P2) issued by a coordinator after payment confirmation.
+                    </p>
+                  </div>
+
+                  {/* AUTOMATIC RANDOM ARENA EMBLEM NOTICE */}
+                  <div className="bg-[#B4B4B4] p-3 border-2 border-[#373737] flex items-center gap-3">
+                    <div className="w-9 h-9 mc-slot-dark p-1.5 flex items-center justify-center shrink-0">
+                      <Sparkles className="w-5 h-5 text-[#FFD038]" />
+                    </div>
+                    <div className="text-[11px] leading-tight">
+                      <span className="font-pixel text-[10px] text-[#141210] font-bold block">
+                        AUTOMATIC RANDOM EMBLEM ALLOCATION
+                      </span>
+                      <span className="text-[#212121] font-bold">
+                        A unique Minecraft character emblem is automatically assigned &amp; permanently locked to your player ID on signup.
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Secure Password */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[#0D0518] font-black text-xs uppercase mb-1">
-                        CREATE PIN *
+                      <label className="block text-[#141210] font-bold text-xs uppercase mb-1">
+                        CREATE PASSWORD *
                       </label>
                       <div className="relative">
-                        <KeyRound className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <KeyRound className="w-4 h-4 text-[#555555] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                         <input
                           type={showRegisterPin ? 'text' : 'password'}
                           required
                           minLength={4}
-                          value={registerPin}
-                          onChange={(e) => setRegisterPin(e.target.value)}
-                          placeholder="4-8 digits"
-                          className="w-full pl-9 pr-8 py-2.5 rounded-xl bg-[#FAF7EE] border-3 border-[#0D0518] text-[#0D0518] font-bold text-sm focus:outline-none focus:border-[#FF5FA0] focus:bg-white transition-colors"
+                          value={registerPassword}
+                          onChange={(e) => setRegisterPassword(e.target.value)}
+                          placeholder="Min 4 characters"
+                          className="w-full pl-9 pr-8 py-2.5 bg-[#E8E8E8] border-3 border-[#373737] text-[#141210] font-bold text-sm focus:outline-none focus:border-[#3C8527] focus:bg-white transition-colors"
                         />
                         <button
                           type="button"
                           onClick={() => setShowRegisterPin(!showRegisterPin)}
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-500 hover:text-black"
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#555555] hover:text-black"
                         >
                           {showRegisterPin ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                         </button>
@@ -378,48 +439,47 @@ export default function ParticipantAuthScreen({
                     </div>
 
                     <div>
-                      <label className="block text-[#0D0518] font-black text-xs uppercase mb-1">
-                        CONFIRM PIN *
+                      <label className="block text-[#141210] font-bold text-xs uppercase mb-1">
+                        CONFIRM PASSWORD *
                       </label>
                       <input
                         type={showRegisterPin ? 'text' : 'password'}
                         required
                         minLength={4}
-                        value={registerConfirmPin}
-                        onChange={(e) => setRegisterConfirmPin(e.target.value)}
-                        placeholder="Repeat PIN"
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF7EE] border-3 border-[#0D0518] text-[#0D0518] font-bold text-sm focus:outline-none focus:border-[#FF5FA0] focus:bg-white transition-colors"
+                        value={registerConfirmPassword}
+                        onChange={(e) => setRegisterConfirmPassword(e.target.value)}
+                        placeholder="Repeat password"
+                        className="w-full px-3.5 py-2.5 bg-[#E8E8E8] border-3 border-[#373737] text-[#141210] font-bold text-sm focus:outline-none focus:border-[#3C8527] focus:bg-white transition-colors"
                       />
                     </div>
                   </div>
 
-                  {/* Starting Coins Allocation Notice */}
-                  <div className="p-3 rounded-2xl bg-[#FFFDF5] border-2 border-[#0D0518] flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-[#FFDE25] border-2 border-[#0D0518] flex items-center justify-center shrink-0 shadow-pixel-sm">
-                      <Coins className="w-5 h-5 text-[#0D0518]" />
+                  {/* Starting Coins Notice */}
+                  <div className="p-3 bg-[#E2F3D9] border-2 border-[#2D681B] flex items-center gap-3">
+                    <div className="w-9 h-9 mc-slot p-1.5 flex items-center justify-center shrink-0">
+                      <MinecraftBlockIcon type="gold" className="w-full h-full" />
                     </div>
                     <div className="text-[11px] leading-tight">
-                      <span className="font-black text-[#0D0518] block">
-                        WELCOME BONUS: {startingCoins} COINS
+                      <span className="font-bold text-[#141210] block">
+                        WELCOME BONUS: {WELCOME_BONUS_COINS} COINS
                       </span>
-                      <span className="text-gray-600">
-                        Credited to your balance immediately to play championship games.
+                      <span className="text-[#1E4D12]">
+                        Credited automatically once upon valid code redemption.
                       </span>
                     </div>
                   </div>
 
-                  {/* Submit Button */}
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="btn-pixel-yellow w-full py-3.5 rounded-2xl flex items-center justify-center gap-2 text-xs font-arcade font-black tracking-wider disabled:opacity-50 mt-2"
+                    className="mc-btn-green w-full py-3.5 flex items-center justify-center gap-2 text-xs font-pixel font-bold tracking-wider disabled:opacity-50 mt-2"
                   >
                     {isSubmitting ? (
-                      <span>REGISTERING PLAYER...</span>
+                      <span>SPAWNING PLAYER...</span>
                     ) : (
                       <>
-                        <Sparkles className="w-4 h-4 text-[#FF5FA0]" />
-                        <span>SIGN UP & ENTER ARENA</span>
+                        <Sparkles className="w-4 h-4 text-[#FFD038]" />
+                        <span>SIGN UP &amp; ENTER REALM</span>
                       </>
                     )}
                   </button>
@@ -430,64 +490,62 @@ export default function ParticipantAuthScreen({
               {authMode === 'login' && (
                 <form onSubmit={handleLoginSubmit} className="p-4 sm:p-6 space-y-4 text-xs font-mono">
                   <div>
-                    <label className="block text-[#0D0518] font-black text-xs uppercase mb-1">
-                      UNIVERSITY SEAT NUMBER (USN) *
+                    <label className="block text-[#141210] font-bold text-xs uppercase mb-1">
+                      FULL NAME *
                     </label>
                     <div className="relative">
-                      <Hash className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <User className="w-4 h-4 text-[#555555] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         type="text"
                         required
-                        value={loginUsn}
-                        onChange={(e) => setLoginUsn(e.target.value.toUpperCase())}
-                        placeholder="e.g. 1RV21CS001"
-                        className="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-[#FAF7EE] border-3 border-[#0D0518] text-[#0D0518] font-mono font-black text-sm uppercase tracking-wider focus:outline-none focus:border-[#FF5FA0] focus:bg-white transition-colors"
+                        value={loginName}
+                        onChange={(e) => setLoginName(e.target.value)}
+                        placeholder="e.g. Rahul Mehta"
+                        className="w-full pl-9 pr-3.5 py-2.5 bg-[#E8E8E8] border-3 border-[#373737] text-[#141210] font-bold text-sm focus:outline-none focus:border-[#3C8527] focus:bg-white transition-colors"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-[#0D0518] font-black text-xs uppercase mb-1">
-                      YOUR SECURE PIN *
+                    <label className="block text-[#141210] font-bold text-xs uppercase mb-1">
+                      PASSWORD *
                     </label>
                     <div className="relative">
-                      <KeyRound className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <KeyRound className="w-4 h-4 text-[#555555] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
-                        type={showLoginPin ? 'text' : 'password'}
+                        type={showLoginPassword ? 'text' : 'password'}
                         required
-                        value={loginPin}
-                        onChange={(e) => setLoginPin(e.target.value)}
-                        placeholder="Enter your 4-digit PIN"
-                        className="w-full pl-9 pr-8 py-2.5 rounded-xl bg-[#FAF7EE] border-3 border-[#0D0518] text-[#0D0518] font-bold text-sm focus:outline-none focus:border-[#FF5FA0] focus:bg-white transition-colors"
+                        value={loginPassword}
+                        onChange={(e) => setLoginPassword(e.target.value)}
+                        placeholder="Enter your password"
+                        className="w-full pl-9 pr-8 py-2.5 bg-[#E8E8E8] border-3 border-[#373737] text-[#141210] font-bold text-sm focus:outline-none focus:border-[#3C8527] focus:bg-white transition-colors"
                       />
                       <button
                         type="button"
-                        onClick={() => setShowLoginPin(!showLoginPin)}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-500 hover:text-black"
+                        onClick={() => setShowLoginPassword(!showLoginPassword)}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#555555] hover:text-black"
                       >
-                        {showLoginPin ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                        {showLoginPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                       </button>
                     </div>
                   </div>
 
-                  {/* Security Note */}
-                  <div className="p-3 rounded-2xl bg-purple-50 border-2 border-purple-200 text-purple-900 flex items-center gap-2.5 text-[11px]">
-                    <ShieldCheck className="w-4 h-4 text-purple-600 shrink-0" />
-                    <span>PIN verification prevents impersonation and protects your score records.</span>
+                  <div className="p-3 bg-[#E2F3D9] border-2 border-[#3C8527] text-[#1E4D12] flex items-center gap-2.5 text-[11px] font-bold">
+                    <ShieldCheck className="w-4 h-4 text-[#2D681B] shrink-0" />
+                    <span>Sign in normally with your Name and Password — registration codes are single-use on signup only.</span>
                   </div>
 
-                  {/* Submit Button */}
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="btn-pixel-yellow w-full py-3.5 rounded-2xl flex items-center justify-center gap-2 text-xs font-arcade font-black tracking-wider disabled:opacity-50 mt-2"
+                    className="mc-btn-gold w-full py-3.5 flex items-center justify-center gap-2 text-xs font-pixel font-bold tracking-wider disabled:opacity-50 mt-2"
                   >
                     {isSubmitting ? (
                       <span>AUTHENTICATING...</span>
                     ) : (
                       <>
                         <Gamepad2 className="w-4 h-4" />
-                        <span>SIGN IN & ENTER ARENA</span>
+                        <span>SIGN IN &amp; ENTER REALM</span>
                       </>
                     )}
                   </button>
@@ -495,29 +553,22 @@ export default function ParticipantAuthScreen({
               )}
             </div>
 
-            {/* Cabinet Lower Deck / Speaker Grille & Coin Slot Bezel */}
-            <div className="mt-3 bg-[#17052C] border-3 border-[#0D0518] rounded-2xl p-2.5 flex items-center justify-between text-purple-200 text-[10px] font-mono select-none">
+            <div className="mt-3 bg-[#12100E] border-2 border-[#3A3530] p-2.5 flex items-center justify-between text-[#D6CFC2] text-[10px] font-mono select-none">
               <div className="flex items-center gap-2">
-                <div className="w-2.5 h-2.5 rounded-full bg-[#FFDE25] border border-[#0D0518]" />
-                <span className="font-bold">INSERT 25¢ / USN</span>
+                <span className="w-2 h-2 bg-[#FFD038]" />
+                <span className="font-bold">NAME &amp; PASSWORD LOGIN</span>
               </div>
-              <div className="flex items-center gap-1 opacity-40">
-                <span className="w-4 h-1 rounded-full bg-[#C084FC]" />
-                <span className="w-4 h-1 rounded-full bg-[#C084FC]" />
-                <span className="w-4 h-1 rounded-full bg-[#C084FC]" />
-              </div>
-              <div className="flex items-center gap-1 text-[#28C76F] font-bold">
+              <div className="flex items-center gap-1 text-[#6CC349] font-bold">
                 <ShieldCheck className="w-3 h-3" />
-                <span>SHA-256 PIN</span>
+                <span>SALTED HASH AUTH</span>
               </div>
             </div>
           </div>
         </div>
       </main>
 
-      {/* Retro Footer */}
-      <footer className="relative z-10 py-4 px-6 text-center text-xs font-mono text-purple-200 select-none">
-        MADAGASCAR 16-BIT RETRO CHAMPIONSHIP PLATFORM
+      <footer className="relative z-10 py-3 px-6 text-center text-xs font-mono text-[#EFE9D8] select-none">
+        ARENA X 2.0 BLOCK REALM CHAMPIONSHIP
       </footer>
     </div>
   );

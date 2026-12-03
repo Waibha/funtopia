@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  LayoutDashboard,
   Users,
   Gamepad2,
   Coins,
@@ -10,18 +9,21 @@ import {
   ArrowLeft,
   Sparkles,
   Sliders,
-  Tv,
+  Ticket,
+  History,
 } from 'lucide-react';
 import AudioSettingsModal from '../components/AudioSettingsModal';
 import AdminDashboard from './AdminDashboard';
 import GameManagement from './GameManagement';
 import ScoringManagement from './ScoringManagement';
-import AdminGuessWhoPage from './admin/AdminGuessWhoPage';
 import ParticipantRosterManager from '../components/admin/ParticipantRosterManager';
 import CoinEconomyManager from '../components/admin/CoinEconomyManager';
+import RegistrationCodeManager from '../components/admin/RegistrationCodeManager';
+import GameHistoryManager from '../components/admin/GameHistoryManager';
 import AdminLogin from '../components/admin/AdminLogin';
 import LiveTicker from '../components/LiveTicker';
 import AdminArcadeBackground from '../components/backgrounds/AdminArcadeBackground';
+import MinecraftBlockIcon from '../components/minecraft/MinecraftBlockIcon';
 import { soundFx } from '../utilities/soundFx';
 import { getAdminSession, validateAdminSession, revokeAdminSession } from '../services/api/authService';
 
@@ -37,7 +39,11 @@ export default function AdminPortal({
   onRemoveParticipant,
   onUpdateStartingCoins,
   onAdjustParticipantCoins,
-  onJoinGame,
+  onGenerateRegistrationCode,
+  onRevokeRegistrationCode,
+  onDeleteRedeemedCode,
+  onMarkGameEntryPlayed,
+  onReviewGameAttempt,
   triggerCelebration,
 }) {
   const navigate = useNavigate();
@@ -66,7 +72,7 @@ export default function AdminPortal({
           revokeAdminSession();
           setAdminSession(null);
         } else {
-          setAdminSession(current);
+          setAdminSession(getAdminSession() || current);
         }
         setIsVerifyingSession(false);
       }
@@ -77,7 +83,8 @@ export default function AdminPortal({
     };
   }, []);
 
-  const competition = data.activeCompetition || { name: 'MADAGASCAR Tournament' };
+  const competition = data.activeCompetition || { name: 'ARENA X 2.0 Tournament' };
+  const operatorIdentity = adminSession?.operator || adminSession?.email || 'Coordinator';
 
   const handleLoginSuccess = (session) => {
     setAdminSession(session);
@@ -102,10 +109,13 @@ export default function AdminPortal({
   // If verifying active session token, display brief secure loader
   if (isVerifyingSession && getAdminSession()) {
     return (
-      <div className="min-h-screen bg-[#5C2D91] flex items-center justify-center text-white font-mono text-sm">
-        <div className="retro-os-window p-6 rounded-2xl bg-[#D1D5DB] text-[#0D0518] text-center border-3 border-[#0D0518] shadow-pixel">
-          <div className="animate-bounce text-3xl mb-2">👾</div>
-          <p className="font-arcade text-xs font-black">VERIFYING OPERATOR PASSKEY...</p>
+      <div className="relative min-h-screen bg-transparent flex items-center justify-center text-white font-mono text-sm">
+        <AdminArcadeBackground />
+        <div className="relative z-10 mc-panel-inventory p-6 text-[#141210] text-center">
+          <div className="w-12 h-12 mc-slot mx-auto flex items-center justify-center p-2 mb-3 animate-bounce">
+            <MinecraftBlockIcon type="command" className="w-full h-full" />
+          </div>
+          <p className="font-pixel text-xs font-bold">VERIFYING OPERATOR PASSKEY...</p>
         </div>
       </div>
     );
@@ -124,49 +134,52 @@ export default function AdminPortal({
   const navItems = [
     { id: 'leaderboard', label: 'LEADERBOARD', icon: Trophy },
     { id: 'games', label: 'GAMES', icon: Gamepad2 },
-    { id: 'guess-who', label: 'GUESS WHO?', icon: Sparkles },
-    { id: 'participants', label: 'PARTICIPANTS', icon: Users },
+    { id: 'participants', label: 'PLAYERS', icon: Users },
+    { id: 'codes', label: 'CODES', icon: Ticket },
+    { id: 'history', label: 'HISTORY', icon: History },
     { id: 'coins', label: 'COINS', icon: Coins },
     { id: 'scoring', label: 'SCORING', icon: Trophy },
   ];
 
   return (
-    <div className="relative min-h-screen bg-[#5C2D91] text-white flex flex-col justify-between selection:bg-[#FFDE25] selection:text-[#0D0518] font-sans arcade-page-transition">
-      {/* Background Animated Arcade Elements */}
+    <div className="relative min-h-screen bg-transparent text-white flex flex-col justify-between selection:bg-[#55FF55] selection:text-[#141210] font-sans arcade-page-transition">
+      {/* Live 3D Minecraft Shaders World Backdrop */}
       <AdminArcadeBackground />
 
       <div className="relative z-10 flex flex-col flex-grow">
-        {/* Admin Header */}
-        <header className="sticky top-0 z-40 bg-[#40186D]/95 backdrop-blur-md border-b-4 border-[#0D0518] select-none">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6">
-            <div className="flex items-center justify-between h-20 py-3">
+        {/* Admin Command Header */}
+        <header className="sticky top-0 z-40 mc-texture-deepslate border-b-4 border-[#141210] shadow-pixel-lg select-none overflow-x-clip">
+          <div className="max-w-7xl mx-auto px-3 sm:px-6">
+            <div className="flex items-center justify-between h-16 sm:h-20 py-2 gap-2">
               {/* Brand & Portal Switch */}
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2 min-w-0">
                 <button
                   onClick={() => navigate('/select-portal')}
-                  className="btn-pixel-white p-2.5 rounded-xl"
+                  className="mc-btn-stone p-2 shrink-0"
                   title="Return to Portal Selection"
                 >
                   <ArrowLeft className="w-4 h-4" />
                 </button>
 
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-bungee text-xl sm:text-2xl tracking-wide text-[#FFDE25] pixel-title-yellow">
-                      MADAGASCAR
-                    </span>
-                    <span className="px-2 py-0.5 rounded-full bg-[#FFDE25] text-[#0D0518] font-arcade text-[9px] font-black uppercase border-2 border-[#0D0518] shadow-pixel-sm">
-                      RESTRICTED ADMIN
-                    </span>
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="hidden lg:flex w-9 h-9 mc-slot-dark items-center justify-center p-1.5 shrink-0">
+                    <MinecraftBlockIcon type="command" className="w-full h-full" />
                   </div>
-                  <p className="text-[10px] font-mono text-purple-200 tracking-wider font-bold">
-                    OPERATOR: {adminSession.email || adminSession.operator || 'ADMIN'}
-                  </p>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mc font-bold text-base sm:text-xl tracking-wide text-[#FFD038] mc-title-gold truncate">
+                        ARENA X 2.0
+                      </span>
+                      <span className="hidden xl:inline-block px-2 py-0.5 bg-[#DF302B] text-white font-pixel text-[9px] font-bold uppercase border-2 border-[#141210] shrink-0">
+                        OP: {operatorIdentity.split('@')[0].slice(0, 14)}
+                      </span>
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              {/* Navigation Tabs */}
-              <nav className="hidden md:flex items-center gap-1.5 bg-[#2B0E4C] p-1.5 rounded-2xl border-3 border-[#0D0518] shadow-pixel-sm">
+              {/* Minecraft Hotbar Navigation Tabs */}
+              <nav className="hidden lg:flex items-center gap-1 bg-[#12100E] p-1 border-3 border-[#3A3530] shadow-inner shrink-0">
                 {navItems.map((item) => {
                   const Icon = item.icon;
                   const isActive = currentTab === item.id;
@@ -174,10 +187,10 @@ export default function AdminPortal({
                     <button
                       key={item.id}
                       onClick={() => handleTabChange(item.id)}
-                      className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-arcade font-black tracking-wider transition-all ${
+                      className={`flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-pixel font-bold tracking-wider transition-all border-2 ${
                         isActive
-                          ? 'bg-[#FFDE25] text-[#0D0518] border-2 border-[#0D0518] shadow-pixel-sm -translate-y-0.5'
-                          : 'text-purple-200 hover:text-white'
+                          ? 'bg-[#FFD038] text-[#141210] border-[#FFF3A8]'
+                          : 'bg-[#26221E] text-[#D6CFC2] border-[#141210] hover:text-white hover:bg-[#342E28]'
                       }`}
                     >
                       <Icon className="w-3.5 h-3.5" />
@@ -188,22 +201,13 @@ export default function AdminPortal({
               </nav>
 
               {/* Action Controls */}
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => window.open('/guess-who', '_blank')}
-                  className="btn-pixel-pink py-1.5 px-3 rounded-xl flex items-center gap-1.5 text-xs font-mono font-bold"
-                  title="Open Guess Who Projector Display in new window"
-                >
-                  <Tv className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">PROJECTOR</span>
-                </button>
-
+              <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   onClick={() => setIsAudioModalOpen(true)}
-                  className="btn-pixel-yellow p-2.5 rounded-xl flex items-center gap-1.5 text-xs"
+                  className="mc-btn-gold p-2 text-xs"
                   title="Audio Settings"
                 >
-                  <Sliders className="w-4 h-4" />
+                  <Sliders className="w-3.5 h-3.5" />
                 </button>
 
                 <button
@@ -211,15 +215,15 @@ export default function AdminPortal({
                     soundFx.play('fanfare');
                     triggerCelebration();
                   }}
-                  className="btn-pixel-pink p-2.5"
-                  title="Test Fanfare"
+                  className="mc-btn-green p-2"
+                  title="Celebrate Achievement"
                 >
-                  <Sparkles className="w-4 h-4 text-[#FFDE25]" />
+                  <Sparkles className="w-3.5 h-3.5 text-[#FFD038]" />
                 </button>
 
                 <button
                   onClick={handleLogout}
-                  className="btn-pixel-white flex items-center gap-1.5 text-xs py-2 px-3"
+                  className="mc-btn-stone flex items-center gap-1 text-xs py-1.5 px-2.5"
                   title="Log out"
                 >
                   <LogOut className="w-3.5 h-3.5" />
@@ -228,8 +232,8 @@ export default function AdminPortal({
               </div>
             </div>
 
-            {/* Mobile / Tablet Tab Bar */}
-            <div className="flex md:hidden items-center gap-1 py-2 border-t-2 border-[#0D0518] overflow-x-auto">
+            {/* Mobile / Tablet Hotbar */}
+            <div className="flex lg:hidden items-center gap-1 py-2 border-t-2 border-[#3A3530] overflow-x-auto">
               {navItems.map((item) => {
                 const Icon = item.icon;
                 const isActive = currentTab === item.id;
@@ -237,10 +241,10 @@ export default function AdminPortal({
                   <button
                     key={item.id}
                     onClick={() => handleTabChange(item.id)}
-                    className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-[10px] font-arcade font-black whitespace-nowrap ${
+                    className={`flex items-center gap-1 px-3 py-1.5 text-[10px] font-pixel font-bold whitespace-nowrap border-2 ${
                       isActive
-                        ? 'bg-[#FFDE25] text-[#0D0518] border-2 border-[#0D0518]'
-                        : 'text-purple-200 hover:text-white'
+                        ? 'bg-[#FFD038] text-[#141210] border-[#FFF3A8]'
+                        : 'bg-[#26221E] text-[#D6CFC2] border-[#141210] hover:text-white'
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5" />
@@ -289,22 +293,12 @@ export default function AdminPortal({
             />
           )}
 
-          {currentTab === 'guess-who' && (
-            <AdminGuessWhoPage
-              data={data}
-              participants={data.participants || []}
-              games={data.games || []}
-              onAwardScore={onAwardScore}
-              onJoinGame={onJoinGame}
-              triggerCelebration={triggerCelebration}
-            />
-          )}
-
           {currentTab === 'coins' && (
             <CoinEconomyManager
               data={data}
               onUpdateStartingCoins={onUpdateStartingCoins}
               onAdjustParticipantCoins={onAdjustParticipantCoins}
+              operatorIdentity={operatorIdentity}
             />
           )}
 
@@ -314,27 +308,52 @@ export default function AdminPortal({
               onAwardScore={onAwardScore}
               onRollbackTransaction={onRollbackTransaction}
               quickParticipantId={quickScoreParticipantId}
+              operatorIdentity={operatorIdentity}
+            />
+          )}
+
+          {currentTab === 'codes' && (
+            <RegistrationCodeManager
+              data={data}
+              onGenerateRegistrationCode={async (payload) => {
+                const res = await onGenerateRegistrationCode(payload);
+                if (res && !res.success && (res.sessionExpired || /unauthorized/i.test(res.error || ''))) {
+                  revokeAdminSession();
+                  setAdminSession(null);
+                }
+                return res;
+              }}
+              onRevokeRegistrationCode={onRevokeRegistrationCode}
+              onDeleteRedeemedCode={onDeleteRedeemedCode}
+            />
+          )}
+
+          {currentTab === 'history' && (
+            <GameHistoryManager
+              data={data}
+              onMarkGameEntryPlayed={onMarkGameEntryPlayed}
+              onReviewGameAttempt={onReviewGameAttempt}
             />
           )}
         </main>
 
         {/* Footer */}
         <footer className="w-full mt-16 select-none">
-          <div className="pixel-grass-strip h-3 w-full" />
-          <div className="pixel-brick-strip py-4 px-6 text-center text-xs font-mono text-white">
+          <div className="mc-grass-strip h-3 w-full" />
+          <div className="mc-dirt-strip py-4 px-6 text-center text-xs font-mono text-white">
             <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-              <div className="flex items-center gap-2 font-black text-[#FFDE25]">
-                <span className="font-arcade text-xs">MADAGASCAR</span>
+              <div className="flex items-center gap-2 font-bold text-[#FFD038]">
+                <span className="font-pixel text-xs">ARENA X 2.0</span>
                 <span>•</span>
-                <span>ADMIN CONSOLE</span>
+                <span>COMMAND ADMIN CONSOLE</span>
               </div>
-              <div className="text-xs font-arcade text-white/90">
-                16-BIT RETRO CONTROLLER
+              <div className="text-xs font-pixel text-[#EFE9D8]">
+                OPERATOR: {operatorIdentity}
               </div>
             </div>
           </div>
         </footer>
-        {/* Audio Settings Modal */}
+
         <AudioSettingsModal
           isOpen={isAudioModalOpen}
           onClose={() => setIsAudioModalOpen(false)}

@@ -1,15 +1,16 @@
 import React from 'react';
+import MinecraftEmblem from './minecraft/MinecraftEmblem';
 
 export default function LiveTicker({ activeEvent, transactions = [], participants = [], games = [] }) {
   const recent = transactions.slice(-5).reverse();
 
   return (
-    <div className="bg-[#40186D] border-b-3 border-[#0D0518] py-2 overflow-hidden select-none">
+    <div className="bg-[#12100E] border-b-3 border-[#3A3530] py-2 overflow-hidden select-none">
       <div className="max-w-7xl mx-auto px-4 flex items-center">
         {/* Ticker Tag */}
-        <div className="flex items-center gap-1.5 bg-[#FF5FA0] text-white font-arcade text-[10px] px-3 py-1 rounded-lg font-black shrink-0 mr-4 border-2 border-[#0D0518] shadow-pixel-sm">
-          <span className="w-2 h-2 rounded-full bg-[#FFDE25] animate-ping" />
-          <span>LIVE SCORES</span>
+        <div className="flex items-center gap-1.5 bg-[#3C8527] text-white font-pixel text-[10px] px-3 py-1 font-bold shrink-0 mr-4 border-2 border-[#141210]">
+          <span className="w-2 h-2 bg-[#55FF55] animate-ping" />
+          <span>LIVE LOG</span>
         </div>
 
         {/* Marquee Content */}
@@ -22,35 +23,34 @@ export default function LiveTicker({ activeEvent, transactions = [], participant
 
               return (
                 <div key={tx.id} className="inline-flex items-center gap-2 text-white">
-                  <span className="text-base">{participant?.avatar || '👾'}</span>
-                  <span className="font-display font-black text-[#FFDE25]">
+                  <MinecraftEmblem value={participant?.avatar} className="w-4 h-4 text-base" />
+                  <span className="font-mc font-bold text-[#FFD038]">
                     {participant?.name || 'Participant'}
                   </span>
                   <span
-                    className={`font-mono text-xs px-2 py-0.5 rounded-md border border-[#0D0518] ${
+                    className={`font-mono text-xs px-2 py-0.5 border border-[#141210] ${
                       isPositive
-                        ? 'bg-[#28C76F] text-[#0D0518] font-black shadow-pixel-sm'
-                        : 'bg-[#FF5FA0] text-white font-black shadow-pixel-sm'
+                        ? 'bg-[#3C8527] text-white font-bold'
+                        : 'bg-[#DF302B] text-white font-bold'
                     }`}
                   >
-                    {isPositive ? `+${tx.pointsDelta}` : tx.pointsDelta} PTS
+                    {isPositive ? `+${tx.pointsDelta}` : tx.pointsDelta} XP
                   </span>
-                  <span className="text-purple-200">in</span>
-                  <span className="text-[#00F0FF] font-display font-black">{game?.name || 'Game'}</span>
-                  <span className="text-[#FFDE25] font-black">✦</span>
+                  <span className="text-[#B8B0A0]">in</span>
+                  <span className="text-[#4EE2EC] font-mc font-bold">{game?.name || 'Game'}</span>
+                  <span className="text-[#FFD038] font-bold">◆</span>
                 </div>
               );
             })}
 
-            {/* Event note */}
             <div className="inline-flex items-center gap-2 text-white">
-              <span className="font-arcade text-[10px] text-[#FF5FA0] uppercase">
-                CIRCUIT: {activeEvent?.name || 'MADAGASCAR TOURNAMENT'}
+              <span className="font-pixel text-[10px] text-[#6CC349] uppercase">
+                REALM: {activeEvent?.name || 'ARENA X 2.0 CHAMPIONSHIP'}
               </span>
               {activeEvent?.description && (
-                <span className="text-purple-200">— {activeEvent.description}</span>
+                <span className="text-[#D6CFC2]">— {activeEvent.description}</span>
               )}
-              <span className="text-[#FFDE25] font-black">✦</span>
+              <span className="text-[#FFD038] font-bold">◆</span>
             </div>
           </div>
         </div>

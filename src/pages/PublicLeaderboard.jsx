@@ -6,11 +6,12 @@ import {
   Minimize2,
   Activity,
   Gamepad2,
-  User,
-  Coins,
 } from 'lucide-react';
 import Podium from '../components/Podium';
 import LeaderboardTableView from '../components/leaderboard/LeaderboardTableView';
+import MinecraftBlockIcon from '../components/minecraft/MinecraftBlockIcon';
+import MinecraftEmblem from '../components/minecraft/MinecraftEmblem';
+import MinecraftXpBar from '../components/minecraft/MinecraftXpBar';
 import { soundFx } from '../utilities/soundFx';
 
 export default function PublicLeaderboard({
@@ -45,53 +46,47 @@ export default function PublicLeaderboard({
     <div
       className={`transition-all duration-300 font-sans ${
         broadcastMode
-          ? 'fixed inset-0 z-50 bg-[#451B75] overflow-y-auto p-4 sm:p-8 text-white'
+          ? 'fixed inset-0 z-50 bg-[#141210]/95 overflow-y-auto p-4 sm:p-8 text-white'
           : 'py-4 text-white'
       }`}
     >
       <div className="max-w-7xl mx-auto space-y-8">
-        {/* ========================================================= */}
-        {/* RETRO POP CHAMPIONSHIP HERO BANNER (LAYERED & GRAPHIC)   */}
-        {/* ========================================================= */}
-        <div className="bg-[#40186D] rounded-3xl border-4 border-[#0D0518] p-6 sm:p-8 shadow-pixel-xl text-white flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative overflow-hidden">
-          {/* Subtle Graphic Accents */}
-          <div className="absolute -right-8 -bottom-8 w-44 h-44 bg-[#FF5FA0] rounded-full border-4 border-[#0D0518] opacity-25 pointer-events-none" />
-          <div className="absolute top-2 right-40 w-16 h-16 bg-[#FFDE25] rounded-full border-3 border-[#0D0518] opacity-20 pointer-events-none" />
-
+        {/* HERO CHAMPIONSHIP BANNER */}
+        <div className="mc-panel-obsidian p-6 sm:p-8 text-white flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative overflow-hidden">
           <div className="relative z-10">
             <div className="flex items-center gap-2 mb-2 flex-wrap">
-              <span className="px-3 py-1 rounded-full bg-[#FFDE25] text-[#0D0518] font-arcade text-[10px] font-black uppercase border-2 border-[#0D0518] shadow-pixel-sm">
-                ● LIVE LEADERBOARD
+              <span className="px-3 py-1 bg-[#3C8527] text-white font-pixel text-[10px] font-bold uppercase border-2 border-[#141210] shadow-pixel-sm flex items-center gap-1.5">
+                <span className="w-2 h-2 bg-[#55FF55] animate-ping" />
+                LIVE STANDINGS
               </span>
-              <span className="px-2.5 py-0.5 rounded-full bg-white/20 text-[#FFDE25] font-mono text-xs font-bold border border-white/30">
-                VERIFIED SCORES
+              <span className="px-2.5 py-0.5 bg-[#141210] text-[#FFD038] font-mono text-xs font-bold border border-[#FFD038]/50">
+                VERIFIED LEDGER
               </span>
             </div>
 
-            <h1 className="text-3xl sm:text-5xl md:text-6xl font-bungee tracking-wide text-[#FFDE25] pixel-title-yellow">
+            <h1 className="text-3xl sm:text-5xl md:text-6xl font-mc font-bold tracking-wide text-[#FFD038] mc-title-gold">
               CHAMPIONSHIP LEADERBOARD
             </h1>
-            <p className="text-purple-200 font-mono text-xs sm:text-base mt-2 max-w-2xl font-medium">
-              {activeEvent?.name ? `${activeEvent.name} • ` : ''}Individual participant scores, live rankings, and verified game breakdown.
+            <p className="text-[#E6DFCE] font-mono text-xs sm:text-base mt-2 max-w-2xl font-medium">
+              {activeEvent?.name ? `${activeEvent.name} • ` : ''}Individual realm scores, live podium rankings, and game-by-game breakdown.
             </p>
           </div>
 
-          {/* Action Buttons */}
           <div className="flex items-center gap-3 shrink-0 self-stretch md:self-auto justify-end relative z-10">
             <button
               onClick={() => {
                 soundFx.play('fanfare');
                 triggerCelebration();
               }}
-              className="btn-pixel-yellow flex items-center gap-2 text-xs"
+              className="mc-btn-gold flex items-center gap-2 text-xs"
             >
-              <Sparkles className="w-4 h-4 text-[#FF5FA0] fill-[#FF5FA0]" />
+              <Sparkles className="w-4 h-4 text-[#141210]" />
               <span>CELEBRATE</span>
             </button>
 
             <button
               onClick={toggleBroadcast}
-              className="btn-pixel-white flex items-center gap-1.5 font-mono text-xs"
+              className="mc-btn-stone flex items-center gap-1.5 font-mono text-xs"
             >
               {broadcastMode ? (
                 <>
@@ -108,39 +103,35 @@ export default function PublicLeaderboard({
           </div>
         </div>
 
-        {/* ========================================================= */}
-        {/* RETRO ARCADE PODIUM                                       */}
-        {/* ========================================================= */}
+        {/* MINECRAFT BLOCK PODIUM */}
         <section aria-label="Individual Podium">
           <div className="flex items-center justify-between px-2 mb-2">
-            <div className="flex items-center gap-2 font-arcade text-xs text-[#FFDE25] font-black">
-              <Trophy className="w-4 h-4 text-[#FF7A00]" />
+            <div className="flex items-center gap-2 font-pixel text-xs text-[#FFD038] font-bold">
+              <Trophy className="w-4 h-4 text-[#FFD038]" />
               <span>TOP PARTICIPANTS PODIUM</span>
             </div>
-            <span className="text-xs font-mono text-purple-200 hidden sm:inline font-bold">
-              ✦ Click any podium step to inspect participant breakdown
+            <span className="text-xs font-mono text-[#EFE9D8] hidden sm:inline font-bold">
+              Click any podium pedestal to inspect game breakdown
             </span>
           </div>
 
           <Podium topParticipants={topThree} onSelectParticipant={handleParticipantClick} />
         </section>
 
-        {/* ========================================================= */}
-        {/* GAME FILTER TABS                                          */}
-        {/* ========================================================= */}
-        <div className="flex items-center justify-between gap-3 flex-wrap bg-[#40186D] p-4 rounded-3xl border-4 border-[#0D0518] shadow-pixel-lg">
-          <div className="flex items-center gap-2 font-arcade text-xs font-black text-[#FFDE25] tracking-wider">
-            <Gamepad2 className="w-4 h-4 text-[#00F0FF]" />
+        {/* GAME FILTER HOTBAR */}
+        <div className="flex items-center justify-between gap-3 flex-wrap mc-panel-obsidian p-4">
+          <div className="flex items-center gap-2 font-pixel text-xs font-bold text-[#FFD038] tracking-wider">
+            <Gamepad2 className="w-4 h-4 text-[#6CC349]" />
             <span>FILTER BY GAME:</span>
           </div>
 
           <div className="flex items-center gap-2 overflow-x-auto py-1">
             <button
               onClick={() => handleFilterClick('all')}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-mono font-black transition-all hover:-translate-y-0.5 active:translate-y-0.5 ${
+              className={`px-3.5 py-1.5 text-xs font-mono font-bold transition-all border-2 ${
                 filterGameId === 'all'
-                  ? 'bg-[#FFDE25] text-[#0D0518] border-2 border-[#0D0518] shadow-pixel-sm -translate-y-0.5'
-                  : 'bg-[#200B3B] text-purple-200 hover:text-white border border-[#0D0518]'
+                  ? 'bg-[#FFD038] text-[#141210] border-[#FFF3A8] shadow-pixel-sm'
+                  : 'bg-[#141210] text-[#D6CFC2] hover:text-white border-[#3A3530]'
               }`}
             >
               All Scores
@@ -149,10 +140,10 @@ export default function PublicLeaderboard({
               <button
                 key={g.id}
                 onClick={() => handleFilterClick(g.id)}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-mono font-black whitespace-nowrap transition-all flex items-center gap-1.5 hover:-translate-y-0.5 active:translate-y-0.5 ${
+                className={`px-3.5 py-1.5 text-xs font-mono font-bold whitespace-nowrap transition-all flex items-center gap-1.5 border-2 ${
                   filterGameId === g.id
-                    ? 'bg-[#FF5FA0] text-white border-2 border-[#0D0518] shadow-pixel-sm -translate-y-0.5'
-                    : 'bg-[#200B3B] text-purple-200 hover:text-white border border-[#0D0518]'
+                    ? 'bg-[#3C8527] text-white border-[#8DF065] shadow-pixel-sm'
+                    : 'bg-[#141210] text-[#D6CFC2] hover:text-white border-[#3A3530]'
                 }`}
               >
                 <span>{g.name}</span>
@@ -161,9 +152,7 @@ export default function PublicLeaderboard({
           </div>
         </div>
 
-        {/* ========================================================= */}
-        {/* RESPONSIVE FULL-WIDTH CHAMPIONSHIP LEADERBOARD TABLE     */}
-        {/* ========================================================= */}
+        {/* FULL-WIDTH LEADERBOARD TABLE */}
         <section aria-label="Championship Leaderboard Table">
           <LeaderboardTableView
             leaderboard={leaderboard}
@@ -174,18 +163,16 @@ export default function PublicLeaderboard({
           />
         </section>
 
-        {/* ========================================================= */}
-        {/* ANCILLARY INFORMATION: ACTIVITY FEED & ACTIVE GAMES       */}
-        {/* ========================================================= */}
+        {/* ACTIVITY LOG & ROTATING GAMES */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
           {/* Live Feed Card */}
-          <div className="bg-white text-[#0D0518] border-4 border-[#0D0518] rounded-3xl p-5 shadow-pixel-lg">
-            <div className="flex items-center justify-between mb-4 border-b-3 border-[#0D0518] pb-3">
-              <div className="flex items-center gap-2 font-arcade text-xs text-[#0D0518] font-black">
-                <Activity className="w-4 h-4 text-[#FF5FA0]" />
+          <div className="mc-panel-inventory p-5">
+            <div className="flex items-center justify-between mb-4 border-b-3 border-[#555555] pb-3">
+              <div className="flex items-center gap-2 font-pixel text-xs text-[#141210] font-bold">
+                <Activity className="w-4 h-4 text-[#2D681B]" />
                 <span>RECENT DISPATCHED SCORES</span>
               </div>
-              <span className="w-2.5 h-2.5 rounded-full bg-[#28C76F] animate-ping" />
+              <span className="w-2.5 h-2.5 bg-[#3C8527] border border-[#141210] animate-ping" />
             </div>
 
             <div className="space-y-2.5 max-h-[320px] overflow-y-auto pr-1">
@@ -200,24 +187,24 @@ export default function PublicLeaderboard({
                   return (
                     <div
                       key={tx.id}
-                      className="p-3 rounded-xl bg-[#FAF7EE] border-2 border-[#0D0518] text-xs font-mono"
+                      className="p-3 bg-[#E8E8E8] border-2 border-[#373737] text-xs font-mono"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="font-black text-[#0D0518] flex items-center gap-1.5">
-                          <span>{participant?.avatar || '👾'}</span>
+                        <span className="font-bold text-[#141210] flex items-center gap-1.5">
+                          <MinecraftEmblem value={participant?.avatar} className="w-5 h-5 text-base" />
                           <span className="truncate max-w-[140px]">{participant?.name || 'Participant'}</span>
                         </span>
                         <span
-                          className={`font-black font-mono px-2 py-0.5 rounded border border-[#0D0518] ${
+                          className={`font-bold font-mono px-2 py-0.5 border border-[#141210] ${
                             isPositive
-                              ? 'bg-[#28C76F] text-[#0D0518]'
-                              : 'bg-[#FF5FA0] text-white'
+                              ? 'bg-[#3C8527] text-white'
+                              : 'bg-[#DF302B] text-white'
                           }`}
                         >
-                          {isPositive ? `+${tx.pointsDelta}` : tx.pointsDelta} PTS
+                          {isPositive ? `+${tx.pointsDelta}` : tx.pointsDelta} XP
                         </span>
                       </div>
-                      <div className="text-gray-500 text-[11px] flex justify-between mt-1 font-bold">
+                      <div className="text-[#4A4A4A] text-[11px] flex justify-between mt-1 font-bold">
                         <span>{game?.name || 'General Score'}</span>
                         <span>
                           {new Date(tx.timestamp).toLocaleTimeString([], {
@@ -227,7 +214,7 @@ export default function PublicLeaderboard({
                         </span>
                       </div>
                       {tx.note && (
-                        <p className="text-[11px] text-[#0D0518] mt-1 italic font-medium truncate">
+                        <p className="text-[11px] text-[#212121] mt-1 italic font-medium truncate">
                           "{tx.note}"
                         </p>
                       )}
@@ -236,7 +223,7 @@ export default function PublicLeaderboard({
                 })}
 
               {transactions.length === 0 && (
-                <div className="text-center py-8 text-gray-500 font-mono text-xs font-bold">
+                <div className="text-center py-8 text-[#4A4A4A] font-mono text-xs font-bold">
                   No scores recorded yet.
                 </div>
               )}
@@ -244,32 +231,32 @@ export default function PublicLeaderboard({
           </div>
 
           {/* Active Tournament Games & Costs Card */}
-          <div className="bg-[#40186D] rounded-3xl border-4 border-[#0D0518] p-5 shadow-pixel-lg text-white">
-            <span className="font-arcade text-xs text-[#FFDE25] font-black block mb-3 uppercase tracking-wider">
-              ROTATING TOURNAMENT GAMES ({games.length})
+          <div className="mc-panel-obsidian p-5 text-white">
+            <span className="font-pixel text-xs text-[#FFD038] font-bold block mb-3 uppercase tracking-wider">
+              TOURNAMENT GAMES ({games.length})
             </span>
             <div className="space-y-2 max-h-[320px] overflow-y-auto pr-1">
               {games.map((g, idx) => (
                 <div
                   key={g.id}
-                  className="flex items-center justify-between p-2.5 rounded-xl bg-[#FAF7EE] text-[#0D0518] border-2 border-[#0D0518] text-xs font-mono font-bold"
+                  className="flex items-center justify-between p-2.5 mc-panel-inventory text-xs font-mono font-bold"
                 >
                   <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-arcade text-gray-500 font-black">#{idx + 1}</span>
+                    <span className="text-[10px] font-pixel text-[#4A4A4A] font-bold">#{idx + 1}</span>
                     <div>
-                      <span className="font-black text-[#0D0518] block">{g.name}</span>
-                      <span className="text-[10px] text-gray-500 font-normal">Entry: {Number(g.cost || 0)} virtual coins</span>
+                      <span className="font-bold text-[#141210] block">{g.name}</span>
+                      <span className="text-[10px] text-[#4A4A4A] font-normal">Entry: {Number(g.cost || 0)} virtual coins</span>
                     </div>
                   </div>
-                  <span className={`px-2 py-0.5 rounded border border-[#0D0518] font-black font-arcade text-[9px] ${
-                    g.isActive ? 'bg-[#28C76F] text-[#0D0518]' : 'bg-gray-200 text-gray-500'
+                  <span className={`px-2 py-0.5 border border-[#141210] font-bold font-pixel text-[9px] ${
+                    g.isActive ? 'bg-[#3C8527] text-white' : 'bg-[#8B8B8B] text-[#212121]'
                   }`}>
                     {g.isActive ? 'ACTIVE' : 'OFFLINE'}
                   </span>
                 </div>
               ))}
               {games.length === 0 && (
-                <div className="text-center py-8 text-purple-200 font-mono text-xs">
+                <div className="text-center py-8 text-[#B8B0A0] font-mono text-xs">
                   No games configured yet.
                 </div>
               )}
@@ -279,56 +266,60 @@ export default function PublicLeaderboard({
 
         {/* Participant Inspection Modal */}
         {selectedParticipant && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0D0518]/80 backdrop-blur-xs">
-            <div className="relative w-full max-w-md bg-white text-[#0D0518] border-4 border-[#0D0518] rounded-3xl p-6 sm:p-8 shadow-pixel-xl">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#141210]/80 backdrop-blur-xs">
+            <div className="relative w-full max-w-md mc-panel-inventory p-6 sm:p-8">
               <button
                 onClick={() => setSelectedParticipant(null)}
-                className="absolute top-4 right-4 text-gray-500 hover:text-[#0D0518] font-mono text-lg font-black"
+                className="absolute top-4 right-4 text-[#4A4A4A] hover:text-[#141210] font-mono text-lg font-bold"
               >
                 ✕
               </button>
 
               <div className="flex items-center gap-4 mb-4">
-                <div className="w-16 h-16 rounded-2xl bg-[#FFDE25] border-3 border-[#0D0518] shadow-pixel flex items-center justify-center text-4xl">
-                  {selectedParticipant.avatar || '👤'}
+                <div className="w-16 h-16 mc-slot p-2 flex items-center justify-center text-4xl">
+                  <MinecraftEmblem value={selectedParticipant.avatar} className="w-full h-full" />
                 </div>
                 <div>
-                  <span className="font-arcade text-xs text-[#FF5FA0] font-black">
+                  <span className="font-pixel text-xs text-[#2D681B] font-bold">
                     Rank #{selectedParticipant.rank}
                   </span>
-                  <h3 className="font-bungee text-2xl text-[#0D0518] mt-0.5">
+                  <h3 className="font-mc font-bold text-2xl text-[#141210] mt-0.5">
                     {selectedParticipant.name}
                   </h3>
-                  <p className="text-xs text-gray-500 font-mono font-bold">
+                  <p className="text-xs text-[#4A4A4A] font-mono font-bold">
                     USN: {selectedParticipant.usn || selectedParticipant.email || 'N/A'}
                   </p>
                 </div>
               </div>
 
-              {/* Game Breakdown */}
+              <div className="bg-[#181512] border-2 border-[#3A3530] p-3 mb-5">
+                <MinecraftXpBar totalPoints={selectedParticipant.totalPoints} compact />
+              </div>
+
               <div className="space-y-2 mb-6">
-                <span className="text-xs font-arcade text-[#0D0518] font-black block">
-                  SCORES BY GAME:
+                <span className="text-xs font-pixel text-[#141210] font-bold block">
+                  XP EARNED BY GAME:
                 </span>
                 <div className="grid grid-cols-2 gap-2 max-h-[48vh] overflow-y-auto pr-1">
                   {games.map((g) => (
                     <div
                       key={g.id}
-                      className="p-2.5 rounded-xl bg-[#FAF7EE] border-2 border-[#0D0518] flex items-center justify-between text-xs font-mono font-bold"
+                      className="p-2.5 bg-[#E8E8E8] border-2 border-[#373737] flex items-center justify-between text-xs font-mono font-bold"
                     >
                       <span className="truncate">{g.name}</span>
-                      <span className="font-black text-[#5C2D91]">
-                        {selectedParticipant.gameBreakdown[g.id] || 0}
+                      <span className="font-bold text-[#2D681B]">
+                        {selectedParticipant.gameBreakdown[g.id] || 0} XP
                       </span>
                     </div>
                   ))}
                 </div>
               </div>
 
-              <div className="flex items-center justify-between pt-4 border-t-2 border-[#0D0518]">
-                <span className="font-mono text-xs text-gray-500 font-bold">Total Score:</span>
-                <span className="font-mono text-2xl font-black text-[#0D0518] flex items-center gap-1">
-                  🪙 {selectedParticipant.totalPoints.toLocaleString()} PTS
+              <div className="flex items-center justify-between pt-4 border-t-2 border-[#555555]">
+                <span className="font-mono text-xs text-[#4A4A4A] font-bold">Total XP:</span>
+                <span className="font-mono text-2xl font-bold text-[#141210] flex items-center gap-1.5">
+                  <MinecraftBlockIcon type="emerald" className="w-5 h-5" />
+                  {selectedParticipant.totalPoints.toLocaleString()} XP
                 </span>
               </div>
             </div>

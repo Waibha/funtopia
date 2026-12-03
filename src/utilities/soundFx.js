@@ -1,7 +1,7 @@
 /**
- * FUNTOPIA Premium Retro-Modern Audio Engine
- * High-end Web Audio API Synthesizer with ambient BGM lounge & tactile SFX.
- * Zero external audio files required, zero copyright issues, instant playback.
+ * ARENA X 2.0 — Original Minecraft-Inspired Procedural Audio Engine
+ * High-end Web Audio API Synthesizer with serene ambient world wind/water chimes
+ * and wooden/stone/XP/High Striker tactile SFX. Zero copyrighted files, instant playback.
  */
 
 class SoundEngine {
@@ -185,6 +185,51 @@ class SoundEngine {
           break;
         }
 
+        case 'hammerHit': {
+          // Punchy wooden/iron anvil mallet strike + rising spring sweep
+          const thud = this.ctx.createOscillator();
+          const thudGain = this.ctx.createGain();
+          thud.type = 'triangle';
+          thud.frequency.setValueAtTime(160, now);
+          thud.frequency.exponentialRampToValueAtTime(52, now + 0.14);
+          thudGain.gain.setValueAtTime(0.28 * masterVol, now);
+          thudGain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+          thud.connect(thudGain);
+          thudGain.connect(this.ctx.destination);
+          thud.start(now);
+          thud.stop(now + 0.16);
+
+          const spring = this.ctx.createOscillator();
+          const springGain = this.ctx.createGain();
+          spring.type = 'sine';
+          spring.frequency.setValueAtTime(240, now + 0.04);
+          spring.frequency.exponentialRampToValueAtTime(1320, now + 0.55);
+          springGain.gain.setValueAtTime(0.11 * masterVol, now + 0.04);
+          springGain.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
+          spring.connect(springGain);
+          springGain.connect(this.ctx.destination);
+          spring.start(now + 0.04);
+          spring.stop(now + 0.58);
+          break;
+        }
+
+        case 'highStrikerBell': {
+          // Resonant high-striker brass bell ring + octave chime
+          [1567.98, 2093.0, 2637.02].forEach((freq, idx) => {
+            const bell = this.ctx.createOscillator();
+            const bellGain = this.ctx.createGain();
+            bell.type = 'sine';
+            bell.frequency.setValueAtTime(freq, now + idx * 0.045);
+            bellGain.gain.setValueAtTime(0.16 * masterVol, now + idx * 0.045);
+            bellGain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+            bell.connect(bellGain);
+            bellGain.connect(this.ctx.destination);
+            bell.start(now + idx * 0.045);
+            bell.stop(now + 0.68);
+          });
+          break;
+        }
+
         case 'scoreDown': {
           const osc = this.ctx.createOscillator();
           const gain = this.ctx.createGain();
@@ -197,6 +242,109 @@ class SoundEngine {
           gain.connect(this.ctx.destination);
           osc.start(now);
           osc.stop(now + 0.2);
+          break;
+        }
+
+        case 'switch':
+        case 'woodClick': {
+          // Warm oak block tap sound
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(340, now);
+          osc.frequency.exponentialRampToValueAtTime(160, now + 0.045);
+          gain.gain.setValueAtTime(0.14 * masterVol, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.05);
+          break;
+        }
+
+        case 'stoneClick': {
+          // Crisp cobblestone thock
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(240, now);
+          osc.frequency.exponentialRampToValueAtTime(110, now + 0.04);
+          gain.gain.setValueAtTime(0.16 * masterVol, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.045);
+          break;
+        }
+
+        case 'xpOrb': {
+          // Sparkling ascending crystalline XP orb chime
+          const notes = [880, 1174.66, 1567.98];
+          notes.forEach((f, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(f, now + idx * 0.055);
+            gain.gain.setValueAtTime(0.09 * masterVol, now + idx * 0.055);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.055 + 0.22);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now + idx * 0.055);
+            osc.stop(now + idx * 0.055 + 0.24);
+          });
+          break;
+        }
+
+        case 'levelUp': {
+          // Celebratory emerald realm level-up arpeggio
+          const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51];
+          notes.forEach((f, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(f, now + idx * 0.07);
+            gain.gain.setValueAtTime(0.13 * masterVol, now + idx * 0.07);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.07 + 0.35);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now + idx * 0.07);
+            osc.stop(now + idx * 0.07 + 0.36);
+          });
+          break;
+        }
+
+        case 'eatDrumstick': {
+          // Two gentle crunchy bite bursts
+          [0, 0.26].forEach((offset) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(190, now + offset);
+            osc.frequency.exponentialRampToValueAtTime(95, now + offset + 0.08);
+            gain.gain.setValueAtTime(0.08 * masterVol, now + offset);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.09);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now + offset);
+            osc.stop(now + offset + 0.095);
+          });
+          break;
+        }
+
+        case 'regenPop': {
+          // Bright coin refill pop
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(660, now);
+          osc.frequency.exponentialRampToValueAtTime(1320, now + 0.14);
+          gain.gain.setValueAtTime(0.11 * masterVol, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.17);
           break;
         }
 
@@ -274,15 +422,15 @@ class SoundEngine {
       this.bgmGainNode.gain.setValueAtTime(this.bgmVolume * 0.12, this.ctx.currentTime);
     }
 
-    // High-end ambient retro lounge arpeggio sequence (C minor pentatonic / Eb major)
+    // Serene ambient overworld pad & gentle wind-chime intervals (original C major / A minor pentatonic)
     const arpeggio = [
-      261.63, 311.13, 392.00, 466.16, 523.25, 466.16, 392.00, 311.13,
-      293.66, 349.23, 440.00, 523.25, 587.33, 523.25, 440.00, 349.23,
-      233.08, 293.66, 349.23, 466.16, 587.33, 466.16, 349.23, 293.66,
-      261.63, 329.63, 392.00, 523.25, 659.25, 523.25, 392.00, 329.63
+      261.63, 329.63, 392.0, 523.25, 392.0, 329.63,
+      220.0, 261.63, 329.63, 440.0, 329.63, 261.63,
+      196.0, 246.94, 293.66, 392.0, 293.66, 246.94,
+      174.61, 220.0, 261.63, 349.23, 261.63, 220.0,
     ];
 
-    const stepDuration = 0.28; // 107 BPM gentle pulse
+    const stepDuration = 0.62; // calm peaceful ambient pacing
 
     const tick = () => {
       if (!this.isBgmPlaying || !this.ctx) return;
@@ -290,26 +438,27 @@ class SoundEngine {
         const now = this.ctx.currentTime;
         const freq = arpeggio[this.currentStep % arpeggio.length];
 
-        // Soft filtered triangle synth
+        // Soft warm flute/chime sine + filtered triangle overtone
         const osc = this.ctx.createOscillator();
         const noteGain = this.ctx.createGain();
         const filter = this.ctx.createBiquadFilter();
 
-        osc.type = 'triangle';
+        osc.type = 'sine';
         osc.frequency.setValueAtTime(freq, now);
 
         filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(800, now);
+        filter.frequency.setValueAtTime(680, now);
 
-        noteGain.gain.setValueAtTime(0.04, now);
-        noteGain.gain.exponentialRampToValueAtTime(0.001, now + stepDuration * 0.95);
+        noteGain.gain.setValueAtTime(0.001, now);
+        noteGain.gain.linearRampToValueAtTime(0.05, now + 0.08);
+        noteGain.gain.exponentialRampToValueAtTime(0.001, now + stepDuration * 1.15);
 
         osc.connect(filter);
         filter.connect(noteGain);
         noteGain.connect(this.bgmGainNode);
 
         osc.start(now);
-        osc.stop(now + stepDuration);
+        osc.stop(now + stepDuration * 1.2);
 
         this.currentStep++;
         this.bgmTimer = setTimeout(tick, stepDuration * 1000);
