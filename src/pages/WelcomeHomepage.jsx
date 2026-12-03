@@ -146,7 +146,10 @@ export default function WelcomeHomepage({
         {/* Top Title + CHOOSE YOUR WORLD (Day / Night) Selector */}
         <div className="flex flex-col items-center max-w-full mt-1">
           <div className="pointer-events-auto relative inline-block max-w-full px-1">
-            <h1 className="font-mc font-bold text-[2.05rem] sm:text-5xl md:text-6xl tracking-wide mc-title-stone select-none leading-none whitespace-nowrap">
+            <h1
+              style={{ fontFamily: "'MinecrafterTitle', Silkscreen, monospace" }}
+              className="font-bold text-[2.05rem] sm:text-5xl md:text-6xl tracking-wide mc-title-stone select-none leading-none whitespace-nowrap"
+            >
               ARENA X 2.0
             </h1>
             <div className="mt-1 sm:mt-0 sm:absolute sm:-bottom-3.5 sm:-right-3 animate-mc-splash pointer-events-none">
