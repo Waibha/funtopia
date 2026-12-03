@@ -2,6 +2,53 @@ import React from 'react';
 import { Trophy, Coins, Plus } from 'lucide-react';
 import MinecraftEmblem from '../minecraft/MinecraftEmblem';
 
+const DECORATIVE_HEART_INTERIOR =
+  'M3,2 H7 V3 H8 V4 H10 V3 H11 V2 H15 V3 H16 V8 H15 V10 H13 V12 H11 V13 H10 V14 H8 V13 H7 V12 H5 V10 H3 V8 H2 V3 H3 Z';
+
+const DECORATIVE_HEART_BORDER = [
+  [3, 1, 4, 1],
+  [11, 1, 4, 1],
+  [2, 2, 1, 1],
+  [7, 2, 1, 1],
+  [10, 2, 1, 1],
+  [15, 2, 1, 1],
+  [8, 3, 2, 1],
+  [1, 3, 1, 5],
+  [16, 3, 1, 5],
+  [2, 8, 1, 2],
+  [15, 8, 1, 2],
+  [3, 10, 2, 1],
+  [13, 10, 2, 1],
+  [5, 11, 2, 1],
+  [11, 11, 2, 1],
+  [7, 12, 1, 2],
+  [10, 12, 1, 2],
+  [8, 14, 2, 1],
+];
+
+const DECORATIVE_HEARTS = Array.from({ length: 8 }, (_, index) => index);
+
+function DecorativeMinecraftHeart() {
+  return (
+    <svg
+      viewBox="0 0 18 16"
+      className="w-[18px] h-4 shrink-0 drop-shadow-[0_1px_0_rgba(0,0,0,0.65)]"
+      shapeRendering="crispEdges"
+      aria-hidden="true"
+    >
+      {DECORATIVE_HEART_BORDER.map(([x, y, w, h], idx) => (
+        <rect key={idx} x={x} y={y} width={w} height={h} fill="#0B0908" />
+      ))}
+      <path d={DECORATIVE_HEART_INTERIOR} fill="#D9231E" />
+      <path d="M5,10 H13 V12 H11 V13 H10 V14 H8 V13 H7 V12 H5 Z" fill="#9E1411" />
+      <rect x="3" y="2" width="4" height="1" fill="#FF4D47" />
+      <rect x="11" y="2" width="4" height="1" fill="#FF4D47" />
+      <rect x="4" y="3" width="2" height="1" fill="#FFD2D0" />
+      <rect x="3" y="4" width="1" height="2" fill="#FFFFFF" />
+    </svg>
+  );
+}
+
 export default function LeaderboardTableView({
   leaderboard = [],
   games = [],
@@ -22,6 +69,14 @@ export default function LeaderboardTableView({
           <span className="px-2.5 py-0.5 bg-[#FFD038] text-[#141210] font-pixel text-[9px] font-bold border-2 border-[#141210]">
             {games.length} {games.length === 1 ? 'GAME' : 'GAMES'}
           </span>
+          <div
+            className="inline-flex items-center gap-1 ml-1 select-none pointer-events-none"
+            aria-hidden="true"
+          >
+            {DECORATIVE_HEARTS.map((idx) => (
+              <DecorativeMinecraftHeart key={idx} />
+            ))}
+          </div>
         </div>
 
         {games.length > 0 && (

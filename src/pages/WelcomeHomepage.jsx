@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import AudioSettingsModal from '../components/AudioSettingsModal';
 import MinecraftBlockIcon from '../components/minecraft/MinecraftBlockIcon';
+import ArenaXTitleWordmark from '../components/minecraft/ArenaXTitleWordmark';
 import { soundFx } from '../utilities/soundFx';
 
 export default function WelcomeHomepage({
@@ -146,11 +147,9 @@ export default function WelcomeHomepage({
         {/* Top Title + CHOOSE YOUR WORLD (Day / Night) Selector */}
         <div className="flex flex-col items-center max-w-full mt-1">
           <div className="pointer-events-auto relative inline-block max-w-full px-1">
-            <h1
-              style={{ fontFamily: "'MinecrafterTitle', Silkscreen, monospace" }}
-              className="font-bold text-[2.05rem] sm:text-5xl md:text-6xl tracking-wide mc-title-stone select-none leading-none whitespace-nowrap"
-            >
-              ARENA X 2.0
+            <h1 className="select-none leading-none inline-flex items-center justify-center">
+              <span className="sr-only">ARENA X 2.0</span>
+              <ArenaXTitleWordmark className="h-[2.35rem] sm:h-[3.3rem] md:h-[4.15rem] w-auto max-w-[92vw] overflow-visible" />
             </h1>
             <div className="mt-1 sm:mt-0 sm:absolute sm:-bottom-3.5 sm:-right-3 animate-mc-splash pointer-events-none">
               <span className="font-pixel text-[10px] sm:text-xs font-bold text-[#FFD038] drop-shadow-[2px_2px_0_#141210] whitespace-nowrap">
